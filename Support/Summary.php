@@ -9,7 +9,6 @@ use App\Models\Server;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * Counts over a set of rows, for the tiles on the page and the alert in a server's Features tab.
@@ -42,19 +41,11 @@ final readonly class Summary
             ->values();
     }
 
-    /**
-     * Cached for a few minutes: Vito builds every server's Features forms whenever it lists servers.
-     */
     public static function forServer(Server $server): self
     {
         $timezone = auth()->user()?->timezone ?: 'UTC';
-        $rows = Cache::remember(
-            'backup-checks.server.'.$server->id.'.'.$timezone,
-            now()->addMinutes(5),
-            fn (): array => Inspector::now($timezone)->rows(collect([$server])),
-        );
 
-        return new self($rows, CarbonImmutable::now());
+        return new self(Inspector::now($timezone)->rows(collect([$server])), CarbonImmutable::now());
     }
 
     public function count(string $level): int

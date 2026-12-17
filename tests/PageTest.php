@@ -86,3 +86,14 @@ test('the Features tab summarises the server and links to the page', function ()
         ->and($field['options'])->toBe(['type' => 'warning'])
         ->and($field['link']['url'])->toBe(url('/backup-checks'));
 });
+
+test('the Features tab still works when its summary comes from a cache that refuses objects', function () {
+    config(['cache.stores.array.serialize' => true, 'cache.serializable_classes' => false]);
+    Cache::forgetDriver('array');
+
+    $first = (new Overview($this->server))->form()?->toArray();
+    $second = (new Overview($this->server))->form()?->toArray();
+
+    expect($second)->toBe($first)
+        ->and($second['fields'][0]['label'] ?? $second[0]['label'])->toBe('2 databases: 1 OK, 1 problem');
+});

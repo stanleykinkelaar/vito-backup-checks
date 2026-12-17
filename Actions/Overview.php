@@ -10,6 +10,7 @@ use App\ServerFeatures\Action;
 use App\Vito\Plugins\Stanleykinkelaar\VitoBackupChecks\Support\Row;
 use App\Vito\Plugins\Stanleykinkelaar\VitoBackupChecks\Support\Summary;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 class Overview extends Action
@@ -34,36 +35,27 @@ class Overview extends Action
     public function form(): ?DynamicForm
     {
         try {
-            $summary = Summary::forServer($this->server);
+            $summary = $this->summary();
+
+            $status = DynamicField::make('status')
+                ->alert()
+                ->label($summary['sentence'])
+                ->link('Open backup checks', url('/backup-checks'));
+
+            if ($summary['problems'] === []) {
+                $status->description('Every database and backed-up path has a recent backup. ');
+            } else {
+                // Vito's alert knows only one highlighted type, so problems and warnings both get it.
+                $status->description(implode(' · ', $summary['problems']).'. ')
+                    ->options(['type' => 'warning']);
+            }
+
+            return DynamicForm::make([$status]);
         } catch (Throwable $e) {
             report($e);
 
             return null;
         }
-
-        $status = DynamicField::make('status')
-            ->alert()
-            ->label($summary->sentence())
-            ->link('Open backup checks', url('/backup-checks'));
-
-        $problems = array_values(array_filter($summary->rows, fn (Row $row): bool => $row->status->level() !== 'ok'));
-
-        if ($problems === []) {
-            $status->description('Every database and backed-up path has a recent backup. ');
-        } else {
-            $lines = array_map(
-                fn (Row $row): string => $row->name.': '.$row->status->label().($row->reason ? ' ('.$row->reason.')' : ''),
-                array_slice($problems, 0, self::LISTED),
-            );
-            if (count($problems) > self::LISTED) {
-                $lines[] = 'and '.(count($problems) - self::LISTED).' more';
-            }
-            // Vito's alert knows only one highlighted type, so problems and warnings both get it.
-            $status->description(implode(' · ', $lines).'. ')
-                ->options(['type' => 'warning']);
-        }
-
-        return DynamicForm::make([$status]);
     }
 
     public function handle(Request $request): void
@@ -74,5 +66,38 @@ class Overview extends Action
             report($e);
             $request->session()->flash('error', 'Reading the backups failed: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Cached for a few minutes, because Vito builds every server's Features forms whenever it lists servers.
+     * Only strings go into the cache: Vito's cache refuses to unserialize objects.
+     *
+     * @return array{sentence: string, problems: list<string>}
+     */
+    private function summary(): array
+    {
+        $timezone = auth()->user()?->timezone ?: 'UTC';
+        $key = 'backup-checks.summary.'.$this->server->id.'.'.$timezone;
+
+        $cached = Cache::get($key);
+        if (is_array($cached) && is_string($cached['sentence'] ?? null) && is_array($cached['problems'] ?? null)) {
+            return $cached;
+        }
+
+        $summary = Summary::forServer($this->server);
+        $problems = array_values(array_filter($summary->rows, fn (Row $row): bool => $row->status->level() !== 'ok'));
+
+        $lines = array_map(
+            fn (Row $row): string => $row->name.': '.$row->status->label().($row->reason ? ' ('.$row->reason.')' : ''),
+            array_slice($problems, 0, self::LISTED),
+        );
+        if (count($problems) > self::LISTED) {
+            $lines[] = 'and '.(count($problems) - self::LISTED).' more';
+        }
+
+        $result = ['sentence' => $summary->sentence(), 'problems' => $lines];
+        Cache::put($key, $result, now()->addMinutes(5));
+
+        return $result;
     }
 }
