@@ -1,5 +1,7 @@
 # Backup Checks for VitoDeploy
 
+[![tests](https://github.com/stanleykinkelaar/vito-backup-checks/actions/workflows/tests.yml/badge.svg)](https://github.com/stanleykinkelaar/vito-backup-checks/actions/workflows/tests.yml)
+
 A [VitoDeploy](https://vitodeploy.com) 4.x plugin that adds one page, **Backup checks**, answering a single
 question for every database and every backed-up path: *if I needed a backup right now, would I have a recent one
 that works?*
