@@ -1,5 +1,6 @@
 @php
     use Illuminate\Support\Number;
+    use Illuminate\Support\Str;
 @endphp
 <div class="table-wrap">
     <table>
@@ -23,16 +24,19 @@
                 <td>
                     @if ($row->kind === 'files')
                         <b>{{ basename($row->name) }}</b>
-                        <div class="small muted">{{ $row->server->name }} · <span class="mono" title="{{ $row->name }}">{{ dirname($row->name) }}</span></div>
+                        <div class="small muted">@unless ($server){{ $row->server->name }}<br>@endunless<span class="mono" title="{{ $row->name }}">{{ dirname($row->name) }}</span></div>
                     @else
                         <b>{{ $row->name }}</b>
-                        <div class="small muted">{{ $row->server->name }}</div>
+                        @unless ($server)<div class="small muted">{{ $row->server->name }}</div>@endunless
                     @endif
                 </td>
                 <td>
                     <span class="badge {{ $level }}">{{ $row->status->label() }}</span>
                     @if ($row->reason)
                         <div class="reason">{{ $row->reason }}</div>
+                    @endif
+                    @if ($row->undeleted() > 0)
+                        <div class="reason">{{ $row->undeleted() }} old {{ Str::plural('file', $row->undeleted()) }} could not be deleted from storage</div>
                     @endif
                 </td>
                 <td>
@@ -76,7 +80,7 @@
                         <span class="muted">never</span>
                     @endif
                 </td>
-                <td class="nowrap"><a href="{{ $row->backupsUrl() }}">Open →</a></td>
+                <td class="nowrap"><a href="{{ $row->backupsUrl() }}">Backups →</a></td>
             </tr>
         @endforeach
     </table>

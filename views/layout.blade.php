@@ -1,13 +1,16 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') === 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ! $embedded && ($appearance ?? 'system') === 'dark'])>
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {{-- Inside Vito, Vito itself keeps the dark class in step with its theme switch. --}}
+    @unless ($embedded)
     <script>
         if ('{{ $appearance ?? 'system' }}' === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
             document.documentElement.classList.add('dark');
         }
     </script>
+    @endunless
     <title>{{ $title }} - {{ config('app.name', 'Vito') }}</title>
     <link rel="icon" href="{{ asset('favicon/favicon-96x96.png') }}" sizes="any" />
     <link rel="preconnect" href="https://fonts.bunny.net" />
@@ -21,6 +24,7 @@
             --ok-bg: oklch(0.96 0.04 150); --ok-fg: oklch(0.45 0.12 150);
         }
         html.dark {
+            --link: #9a9bea;
             --bg: oklch(0.145 0 0); --fg: oklch(0.985 0 0); --card: oklch(0.18 0 0); --muted: oklch(0.708 0 0);
             --border: oklch(0.269 0 0); --subtle: oklch(0.205 0 0);
             --warning-bg: oklch(0.3 0.06 75); --warning-fg: oklch(0.88 0.12 85);
@@ -29,7 +33,7 @@
         }
         * { box-sizing: border-box; }
         body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 'Instrument Sans', ui-sans-serif, system-ui, sans-serif; }
-        a { color: var(--primary); text-decoration: none; }
+        a { color: var(--link, var(--primary)); text-decoration: none; }
         a:hover { text-decoration: underline; }
         main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
         nav.crumbs { display: flex; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-bottom: 16px; }
@@ -69,6 +73,13 @@
         .chip.off { color: var(--muted); text-decoration: line-through; }
         .chip.off i { background: var(--muted); }
         .up { color: var(--muted); } .down { color: var(--warning-fg); font-weight: 500; }
+        .button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+        .button:hover { background: var(--subtle); }
+        .alerts > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+        .alerts > div:last-child { border-bottom: 0; }
+        .alerts form { margin: 0; }
+        details.card > summary { padding: 14px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+        details.card[open] > summary { border-bottom: 1px solid var(--border); }
         .empty { padding: 32px 16px; text-align: center; color: var(--muted); }
         .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
         .rules > div { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
@@ -77,7 +88,8 @@
 </head>
 <body>
 <main>
-    @if (session('success'))
+    {{-- Inside Vito the message is already shown as a toast. --}}
+    @if (! $embedded && session('success'))
         <div class="card"><div class="body">{{ session('success') }}</div></div>
     @endif
 

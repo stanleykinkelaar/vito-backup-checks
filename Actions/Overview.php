@@ -40,7 +40,7 @@ class Overview extends Action
             $status = DynamicField::make('status')
                 ->alert()
                 ->label($summary['sentence'])
-                ->link('Open backup checks', url('/backup-checks'));
+                ->link('Open backup checks', url('/servers/'.$this->server->id.'/backup-checks'));
 
             if ($summary['problems'] === []) {
                 $status->description('Every database and backed-up path has a recent backup. ');
@@ -61,7 +61,7 @@ class Overview extends Action
     public function handle(Request $request): void
     {
         try {
-            $request->session()->flash('success', Summary::forServer($this->server)->sentence().'. Details: '.url('/backup-checks'));
+            $request->session()->flash('success', Summary::forServer($this->server)->sentence().'.');
         } catch (Throwable $e) {
             report($e);
             $request->session()->flash('error', 'Reading the backups failed: '.$e->getMessage());
