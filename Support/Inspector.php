@@ -77,8 +77,9 @@ final class Inspector
 
         $files = $this->recentFiles($backups);
         $restores = $this->lastRestores($backups);
+        $undeleted = $this->undeleted($backups);
         $checks = $backups->mapWithKeys(fn (Backup $backup): array => [
-            $backup->id => $this->check($backup, $files->get($backup->id, collect()), $restores->get($backup->id)),
+            $backup->id => $this->check($backup, $files->get($backup->id, collect()), $restores->get($backup->id), (int) $undeleted->get($backup->id, 0)),
         ]);
 
         $rows = [];
@@ -112,7 +113,7 @@ final class Inspector
     /**
      * @param  Collection<int, BackupFile>  $files  newest first
      */
-    public function check(Backup $backup, Collection $files, ?BackupFile $lastRestore = null): ScheduleCheck
+    public function check(Backup $backup, Collection $files, ?BackupFile $lastRestore = null, int $undeleted = 0): ScheduleCheck
     {
         $schedule = new Schedule((string) $backup->interval);
         $latest = $files->first();
@@ -122,7 +123,7 @@ final class Inspector
 
         [$status, $reason] = $this->judge($backup, $schedule, $latest, $lastGood, $median, $good->count());
 
-        return new ScheduleCheck($backup, $schedule, $status, $reason, $lastGood, $median, $lastRestore);
+        return new ScheduleCheck($backup, $schedule, $status, $reason, $lastGood, $median, $lastRestore, $undeleted);
     }
 
     /**
@@ -264,6 +265,21 @@ final class Inspector
             ->get()
             ->unique('backup_id')
             ->keyBy('backup_id');
+    }
+
+    /**
+     * Old files the storage provider refused to delete, which Vito retries every night.
+     *
+     * @param  Collection<int, Backup>  $backups
+     * @return Collection<int, int> keyed by backup id
+     */
+    private function undeleted(Collection $backups): Collection
+    {
+        return BackupFile::query()
+            ->whereIn('backup_id', $backups->pluck('id'))
+            ->where('status', BackupFileStatus::DELETE_FAILED)
+            ->pluck('backup_id')
+            ->countBy();
     }
 
     /**

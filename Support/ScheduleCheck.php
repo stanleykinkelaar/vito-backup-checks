@@ -21,6 +21,7 @@ final readonly class ScheduleCheck
         public ?BackupFile $lastGood,
         public ?int $medianSize,
         public ?BackupFile $lastRestore,
+        public int $undeleted = 0,
     ) {}
 
     public function enabled(): bool

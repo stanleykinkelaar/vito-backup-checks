@@ -1,15 +1,23 @@
 @extends('vito-backup-checks::layout', ['title' => 'Backup checks'])
 
 @section('content')
-    <nav class="crumbs">
-        <a href="{{ url('/servers') }}">← Servers</a>
-    </nav>
+    @unless ($embedded)
+        <nav class="crumbs">
+            @if ($server)
+                <a href="{{ url('/servers/'.$server->id) }}">← {{ $server->name }}</a>
+                <span>·</span>
+                <a href="{{ url('/backup-checks') }}">All servers</a>
+            @else
+                <a href="{{ url('/servers') }}">← Servers</a>
+            @endif
+        </nav>
+    @endunless
 
     <header>
         <div>
             <h1>Backup checks</h1>
             <div class="muted">
-                {{ $project?->name }} · {{ count($databases) }} {{ \Illuminate\Support\Str::plural('database', count($databases)) }}, {{ count($paths) }} backed-up {{ \Illuminate\Support\Str::plural('path', count($paths)) }}
+                {{ $server?->name ?? $project?->name }} · {{ count($databases) }} {{ \Illuminate\Support\Str::plural('database', count($databases)) }}, {{ count($paths) }} backed-up {{ \Illuminate\Support\Str::plural('path', count($paths)) }}
                 · read from Vito's backup records {{ $now->setTimezone($timezone)->format('H:i') }}
             </div>
         </div>
@@ -22,14 +30,16 @@
         <div class="tile"><b>{{ $summary->restoreTested() }}</b><span>restore-tested in the last {{ $restoreDays }} days</span></div>
     </div>
 
+    @if ($databases !== [] || $paths === [])
     <div class="card">
         <h2>Databases</h2>
         @if ($databases === [])
-            <div class="empty">No databases on the servers in this project.</div>
+            <div class="empty">{{ $server ? 'No databases on this server.' : 'No databases on the servers in this project.' }}</div>
         @else
             @include('vito-backup-checks::partials.table', ['rows' => $databases, 'nameLabel' => 'Database'])
         @endif
     </div>
+    @endif
 
     @if ($paths !== [])
         <div class="card">
@@ -38,8 +48,35 @@
         </div>
     @endif
 
-    <div class="card">
-        <h2>What the statuses mean</h2>
+    @if ($alerts !== [])
+        <div class="card">
+            <h2>Alerts</h2>
+            <div class="body small muted">
+                You get a message when a backup is late, a file is suddenly much smaller, or a database has had no
+                backup schedule for a day, and another one when it is fine again. Vito itself reports failed runs.
+                @unless ($hasChannel)
+                    <div class="down">Nobody receives these: this project has no <a href="{{ url('/settings/notification-channels') }}">notification channel</a> yet.</div>
+                @endunless
+            </div>
+            <div class="alerts" style="border-top: 1px solid var(--border)">
+                @foreach ($alerts as $alert)
+                    <div>
+                        <span>{{ $alert['server']->name }} <span class="badge {{ $alert['enabled'] ? 'ok' : '' }}">{{ $alert['enabled'] ? 'on' : 'off' }}</span></span>
+                        @if ($alert['canChange'])
+                            <form method="POST" action="{{ url('/servers/'.$alert['server']->id.'/backup-checks/alerts') }}">
+                                @csrf
+                                <input type="hidden" name="enabled" value="{{ $alert['enabled'] ? 0 : 1 }}">
+                                <button type="submit" class="button">Turn {{ $alert['enabled'] ? 'off' : 'on' }}</button>
+                            </form>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    <details class="card">
+        <summary>What the statuses mean</summary>
         <div class="rules">
             <div><span class="badge danger">No backup</span><p>The database has no backup schedule in Vito.</p></div>
             <div><span class="badge danger">All off</span><p>It has schedules, but every one is turned off, so nothing runs.</p></div>
@@ -55,5 +92,5 @@
             Restore test shows the last time a file was restored in Vito (Backups → file → Restore). A backup only
             proves itself when it comes back: restore into a spare database now and then. Times are in {{ $timezone }}.
         </div>
-    </div>
+    </details>
 @endsection

@@ -69,6 +69,14 @@ final readonly class Row
         return $files[0] ?? null;
     }
 
+    /**
+     * Old files the storage provider refused to delete, over all schedules.
+     */
+    public function undeleted(): int
+    {
+        return array_sum(array_map(fn (ScheduleCheck $check): int => $check->undeleted, $this->schedules));
+    }
+
     public function backupsUrl(): string
     {
         return url('/servers/'.$this->server->id.'/backups');

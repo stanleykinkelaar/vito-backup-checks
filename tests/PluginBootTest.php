@@ -1,5 +1,6 @@
 <?php
 
+use App\Plugins\RegisterNavigationItem;
 use App\Vito\Plugins\Stanleykinkelaar\VitoBackupChecks\Actions\Overview;
 use App\Vito\Plugins\Stanleykinkelaar\VitoBackupChecks\Plugin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,3 +44,17 @@ test('boot adds the action when the cached config has the feature without it', f
 
     expect(config('server.features.backup-checks.actions.overview.handler'))->toBe(Overview::class);
 });
+
+test('boot adds the pages to the main and server menus, once', function () {
+    config(['plugins.navigation_items' => []]);
+
+    (new Plugin)->boot();
+    (new Plugin)->boot();
+
+    Exceptions::assertNothingReported();
+
+    expect(collect(config('plugins.navigation_items'))->map(fn (array $item) => [$item['location'], $item['url']])->all())->toBe([
+        'backup-checks' => ['main', '/backup-checks'],
+        'backup-checks-server' => ['server', '/servers/{server}/backup-checks'],
+    ]);
+})->skip(! class_exists(RegisterNavigationItem::class), 'Menu items need Vito 4.4.0');
